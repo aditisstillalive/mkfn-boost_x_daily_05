@@ -9,8 +9,9 @@ import { join } from 'node:path';
 const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-// x.com or twitter.com, optional www./mobile., /<handle>/status/<id> or /i/web/status/<id>, query/fragment ignored.
-const STATUS_URL = /^https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/(?:([A-Za-z0-9_]{1,15})|i\/web)\/status\/(\d+)(?:[/?#].*)?$/;
+// x.com or twitter.com, optional www./mobile., /<handle>/status/<id>, query/fragment ignored. An /i/web/status/<id>
+// link names no account, so the one-account check could not see it: it is refused here.
+const STATUS_URL = /^https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d+)(?:[/?#].*)?$/;
 
 function fail(msg: string): never {
   console.error(`POSTS.json: ${msg}`);
@@ -40,12 +41,10 @@ const handles = new Set<string>();
 for (const p of posts) {
   if (typeof p !== 'string') fail(`item ${JSON.stringify(p)} is not a string`);
   const m = STATUS_URL.exec(p);
-  if (!m) fail(`${p} is not an x.com status address`);
+  if (!m) fail(`${p} is not an x.com/<handle>/status/<id> address (/i/web/ links name no account)`);
   const [, handle, id] = m;
-  if (handle) {
-    if (handle.toLowerCase() === 'makefunai') fail(`${p} is make.fun's own post; list your posts that quote it`);
-    handles.add(handle.toLowerCase());
-  }
+  if (handle.toLowerCase() === 'makefunai') fail(`${p} is make.fun's own post; list your posts that quote it`);
+  handles.add(handle.toLowerCase());
   if (ids.has(id)) fail(`post ${id} is listed twice`);
   ids.add(id);
   const at = postedAt(id);
@@ -57,4 +56,3 @@ if (handles.size > 1) fail(`posts come from ${handles.size} accounts (${[...hand
 
 mkdirSync(OUTPUT_DIR, { recursive: true });
 copyFileSync(join(BOT_DIR, 'POSTS.json'), join(OUTPUT_DIR, 'POSTS.json'));
-console.log(`POSTS.json: ${ids.size} post(s) ok`);
